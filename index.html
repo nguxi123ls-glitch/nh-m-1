@@ -1,0 +1,217 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Bản Đồ Hành Trình Của An</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    <style>
+        :root {
+            --bg-color: #030504;
+            --water: #2c5e5c;
+            --path: #b59469;
+            --station-bg: #d28c3b;
+            --station-border: #6d3f18;
+            --modal-bg: #fdf8f1;
+            --text-dark: #2c1e14;
+            --canopy-mid: #2b6a1a;
+            --canopy-dark: #123009;
+            --ground-base: #3a5c2f;
+            --ground-mud: #2b1d11;
+        }
+
+        body {
+            margin: 0; background: var(--bg-color);
+            font-family: 'Segoe UI', 'Roboto', sans-serif;
+            display: flex; flex-direction: column; height: 100vh; overflow: hidden;
+        }
+
+        /* TIÊU ĐỀ MỚI */
+        .main-header {
+            text-align: center;
+            background: linear-gradient(to bottom, #1a2a16, #030504);
+            padding: 20px 0;
+            border-bottom: 2px solid #5d4037;
+        }
+        .main-header h1 {
+            margin: 0; color: #d28c3b;
+            font-family: 'Georgia', serif; font-size: 36px;
+            text-transform: uppercase; letter-spacing: 3px;
+        }
+        .main-header p {
+            margin: 5px 0 0; color: #a5b59a; font-style: italic; font-size: 16px;
+        }
+
+        /* KHUNG NHÌN */
+        .map-viewport {
+            flex-grow: 1; margin: 15px;
+            border: 8px solid #3e2723; border-radius: 10px;
+            overflow: hidden; position: relative;
+            background-color: var(--ground-base);
+            background-image: 
+                radial-gradient(circle at 20% 30%, var(--ground-mud) 0%, transparent 40%),
+                url("data:image/svg+xml,%3Csvg viewBox='0 0 512 512' xmlns='http://www.w3.org/2000/svg'%3%3Ffilter id='n'%3%3FfeTurbulence type='fractalNoise' baseFrequency='0.8'/%3%3F/filter%3%3F%3Frect width='100%25' height='100%25' filter='url(%23n)' opacity='0.1'/%3%3F/svg%3%3F");
+            cursor: grab;
+        }
+
+        .map-content { position: absolute; width: 4000px; height: 2400px; transform-origin: 0 0; }
+        .map-svg { position: absolute; top: 0; left: 0; width: 100%; height: 100%; z-index: 1; }
+
+        .dist-tag {
+            font-weight: bold; font-size: 26px; fill: #fff;
+            paint-order: stroke; stroke: #3e2723; stroke-width: 6px;
+            filter: drop-shadow(2px 2px 2px rgba(0,0,0,0.5));
+        }
+
+        /* RỪNG CÂY HỮU CƠ */
+        .tree-cluster { position: absolute; z-index: 3; pointer-events: none; }
+.tree-shadow { position: absolute; background: rgba(0, 0, 0, 0.4); filter: blur(15px); border-radius: 50%; z-index: -1; transform: translate(15px, 20px); }
+        .leaf-blob { 
+            position: absolute; 
+            background: radial-gradient(circle at 40% 40%, var(--canopy-mid) 0%, var(--canopy-dark) 100%);
+            box-shadow: inset -5px -5px 15px rgba(0,0,0,0.6);
+            filter: contrast(120%) brightness(110%);
+        }
+
+        /* TRẠM */
+        .station-point {
+            position: absolute; width: 80px; height: 80px;
+            background: var(--station-bg); border: 6px solid var(--station-border);
+            border-radius: 50%; display: flex; justify-content: center; align-items: center;
+            cursor: pointer; z-index: 10; color: #fff; font-size: 32px; font-weight: bold;
+            box-shadow: 0 10px 20px rgba(0,0,0,0.7); transition: 0.3s;
+        }
+        .station-point:hover { transform: scale(1.2); background: #ffaa42; }
+        .info-label {
+            position: absolute; bottom: -50px; background: rgba(46, 30, 15, 0.95);
+            color: #fff; padding: 5px 12px; border-radius: 5px; font-size: 16px;
+            white-space: nowrap; border: 1px solid #c4a47c; pointer-events: none;
+        }
+
+        /* MODAL */
+        .modal-overlay {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0,0,0,0.9); display: none;
+            justify-content: center; align-items: center; z-index: 1000;
+        }
+        .modal-body {
+            background: var(--modal-bg); padding: 40px; border-radius: 10px;
+            width: 600px; border-left: 10px solid #5d4037; position: relative;
+        }
+        .close-btn { position: absolute; top: 10px; right: 20px; font-size: 40px; cursor: pointer; color: #8d6e63; }
+        .modal-title { color: #3e2723; border-bottom: 2px solid #d7ccc8; padding-bottom: 10px; margin-top: 0; }
+        .modal-desc { font-size: 19px; line-height: 1.7; text-align: justify; white-space: pre-line; color: #2c1e14; }
+    </style>
+</head>
+<body>
+
+    <header class="main-header">
+        <h1>Bản Đồ Hành Trình Của An</h1>
+        <p>Hành trình khám phá Đất Rừng Phương Nam</p>
+    </header>
+
+    <div class="map-viewport" id="viewport">
+        <div class="map-content" id="mapContent">
+            <svg class="map-svg" viewBox="0 0 4000 2400">
+                <path d="M -100 800 Q 500 1200, 1000 700 T 2200 1100 T 3200 600 T 4200 1000" fill="none" stroke="var(--water)" stroke-width="220" stroke-linecap="round" />
+                <path id="route" d="M 240 1105 Q 700 1600, 1300 1000 T 2040 1255 T 2840 1370 T 3640 920" fill="none" stroke="rgba(255,255,255,0.3)" stroke-width="8" stroke-dasharray="20 15" />
+<path d="M 200 1100 Q 700 1600, 1300 1000 T 2500 1500 T 3500 1100 T 3800 500" fill="none" stroke="var(--path)" stroke-width="45" stroke-linecap="round" opacity="0.6"/>
+                <text x="450" y="1400" class="dist-tag">3.0 km</text>
+                <text x="1000" y="1250" class="dist-tag">5.0 km</text>
+                <text x="1650" y="1100" class="dist-tag">3.0 km</text>
+                <text x="2400" y="1400" class="dist-tag">5.0 km</text>
+                <text x="3250" y="1150" class="dist-tag">5.2 km</text>
+            </svg>
+            <div id="forestContainer"></div>
+            <div class="station-point" style="left: 200px; top: 1065px;" onclick="openModal(1)">1
+                <div class="info-label">🌅 Trạm 1: Khởi hành</div>
+            </div>
+            <div class="station-point" style="left: 700px; top: 1330px;" onclick="openModal(2)">2
+                <div class="info-label">🌿 Trạm 2: Xuyên rừng</div>
+            </div>
+            <div class="station-point" style="left: 1300px; top: 965px;" onclick="openModal(3)">3
+                <div class="info-label">🍃 Trạm 3: Nghỉ chân</div>
+            </div>
+            <div class="station-point" style="left: 2000px; top: 1220px;" onclick="openModal(4)">4
+                <div class="info-label">🐝 Trạm 4: Gác kèo</div>
+            </div>
+            <div class="station-point" style="left: 2800px; top: 1330px;" onclick="openModal(5)">5
+                <div class="info-label">🍯 Trạm 5: Mật ngọt</div>
+            </div>
+            <div class="station-point" style="left: 3600px; top: 880px;" onclick="openModal(6)">6
+                <div class="info-label">🌳 Trạm 6: Kết nối</div>
+            </div>
+        </div>
+    </div>
+
+    <div class="modal-overlay" id="modal">
+        <div class="modal-body">
+            <span class="close-btn" onclick="closeModal()">&times;</span>
+            <h2 class="modal-title" id="mTitle">Tiêu đề</h2>
+            <div class="modal-desc" id="mDesc"></div>
+        </div>
+    </div>
+
+    <script>
+        const tripData = {
+            1: { t: "🌅 Trạm 1 – Khởi hành: Bình minh U Minh", d: "Bình minh trên rừng U Minh hiện lên như một bức tranh vừa thức giấc. Làn sương mỏng còn giăng nhẹ trên mặt nước, ánh nắng đầu ngày len lỏi qua những tán tràm, rơi xuống thành từng vệt sáng lung linh.\n\nTrong không gian ấy, bước chân của An trở nên rộn ràng hơn bao giờ hết. Theo tía nuôi và Cò vào rừng, em mang theo niềm háo hức, xen lẫn chút hồi hộp trước một hành trình mới." },
+2: { t: "🌿 Trạm 2 – Xuyên rừng tràm", d: "Càng đi sâu, rừng tràm càng hiện ra hùng vĩ và sống động. Những thân cây thẳng tắp, lớp vỏ bạc phếch như ghi dấu bao năm tháng.\n\nTrên cao, ong bay rộn ràng như một bản nhạc không lời; dưới tán lá, bướm chập chờn như những đốm màu biết bay. Ánh nắng vàng óng xuyên qua từng kẽ lá, nhuộm cả khu rừng một màu ấm áp." },
+            3: { t: "🍃 Trạm 3 – Nghỉ chân", d: "Giữa rừng sâu, ba người dừng lại nghỉ chân dưới bóng mát của tán tràm. Bữa cơm nắm giản dị với cá khô, muối hột bỗng trở nên ngon lạ thường.\n\nKhông gian yên tĩnh chỉ còn tiếng gió nhẹ và tiếng lá xào xạc. Trong khoảnh khắc ấy, con người như hòa vào thiên nhiên, quên đi mọi mệt nhọc. Tiếng nói cười mộc mạc vang lên giữa rừng, gợi lên một sự gắn bó ấm áp." },
+            4: { t: "🐝 Trạm 4 – Bài học gác kèo", d: "Tía nuôi truyền dạy cho An những kinh nghiệm quý giá: Cách nhìn hướng gió, hướng nắng, cách chọn chỗ đặt kèo để ong về làm tổ.\n\nNhững điều tưởng chừng giản đơn ấy lại là kết tinh của bao năm gắn bó với rừng. Qua đó, An dần hiểu rằng thiên nhiên là người thầy lớn – dạy con người biết quan sát và kiên nhẫn." },
+            5: { t: "🍯 Trạm 5 – Mật ngọt", d: "Khi những đàn ong bay về làm tổ, không khí như lắng lại trong niềm vui thầm lặng. Từng giọt mật vàng óng ánh dưới ánh nắng, kết tinh từ bao ngày ong cần mẫn.\n\nĐó không chỉ là thành quả của thiên nhiên mà còn là phần thưởng cho lao động. Vị ngọt của mật như lan tỏa sâu vào cảm xúc – một vị ngọt của sự hòa hợp giữa con người với rừng." },
+            6: { t: "🌳 Trạm 6 – Kết nối", d: "Hành trình khép lại, nhưng trong lòng An mở ra một chân trời mới. Tình yêu với đất rừng phương Nam lớn dần lên, âm thầm mà bền bỉ.\n\nThiên nhiên không chỉ là nơi để khám phá, mà còn là nơi nuôi dưỡng tâm hồn, giúp con người trưởng thành. Một sợi dây gắn kết vô hình giữa con người và đất rừng được hình thành – sâu sắc và không thể tách rời." }
+        };
+
+        function rBorder() { return `${40+Math.random()*40}% ${40+Math.random()*40}% ${40+Math.random()*40}% ${40+Math.random()*40}% / ${40+Math.random()*40}% ${40+Math.random()*40}% ${40+Math.random()*40}% ${40+Math.random()*40}%`; }
+        
+        const forest = document.getElementById('forestContainer');
+        for(let i=0; i<300; i++) {
+            let cluster = document.createElement('div');
+            cluster.className = 'tree-cluster';
+            cluster.style.left = Math.random()*3900+'px';
+            cluster.style.top = Math.random()*2300+'px';
+            let size = 80 + Math.random()*100;
+            let shadow = document.createElement('div');
+            shadow.className = 'tree-shadow';
+shadow.style.width = size+'px'; shadow.style.height = size*0.7+'px';
+            cluster.appendChild(shadow);
+            for(let j=0; j<3; j++) {
+                let leaf = document.createElement('div');
+                leaf.className = 'leaf-blob';
+                let lSize = size * (0.5 + Math.random()*0.5);
+                leaf.style.width = lSize+'px'; leaf.style.height = lSize+'px';
+                leaf.style.left = Math.random()*20+'px'; leaf.style.top = Math.random()*20+'px';
+                leaf.style.borderRadius = rBorder();
+                cluster.appendChild(leaf);
+            }
+            forest.appendChild(cluster);
+        }
+
+        const view = document.getElementById('viewport'), content = document.getElementById('mapContent');
+        let scale = 0.4, panX = 100, panY = 50, isDown = false, sX, sY;
+        const update = () => content.style.transform = `translate(${panX}px, ${panY}px) scale(${scale})`;
+        update();
+
+        view.addEventListener('mousedown', e => { if(e.target.closest('.station-point')) return; isDown = true; sX = e.clientX - panX; sY = e.clientY - panY; });
+        window.addEventListener('mousemove', e => { if(!isDown) return; panX = e.clientX - sX; panY = e.clientY - sY; update(); });
+        window.addEventListener('mouseup', () => isDown = false);
+        view.addEventListener('wheel', e => {
+            e.preventDefault();
+            const delta = e.deltaY < 0 ? 1.1 : 0.9;
+            const newScale = Math.min(Math.max(0.15, scale * delta), 1.5);
+            const rect = view.getBoundingClientRect();
+            const mX = e.clientX - rect.left, mY = e.clientY - rect.top;
+            panX = mX - (mX - panX) * (newScale / scale);
+            panY = mY - (mY - panY) * (newScale / scale);
+            scale = newScale; update();
+        }, { passive: false });
+
+        function openModal(id) {
+            document.getElementById('mTitle').innerText = tripData[id].t;
+            document.getElementById('mDesc').innerText = tripData[id].d;
+            document.getElementById('modal').style.display = 'flex';
+        }
+        function closeModal() { document.getElementById('modal').style.display = 'none'; }
+    </script>
+</body>
+</html>
